@@ -40,13 +40,14 @@ vscode_utils/
 ├── Makefile                         # Standard task runner
 ├── pyproject.toml                   # Dependencies and tool configuration
 ├── .gitignore
+├── .python-version                  # Pins Python version for uv
 │
 ├── .claude/                         # Claude Code configuration
 │   ├── settings.json                # Permissions and post-edit hooks
 │   ├── agents/                      # Specialized sub-agents
 │   │   ├── orchestrator.md          # End-to-end: feature request → pull request
 │   │   ├── feature-builder.md       # Implements new features in src/
-│   │   ├── tester.md                # Runs and fixes failing tests
+│   │   ├── tester.md                # Writes new tests (Mode A) and fixes failing tests (Mode B)
 │   │   ├── linter.md                # Runs ruff + ty, fixes all issues
 │   │   ├── debugger.md              # Diagnoses and fixes bugs
 │   │   ├── documenter.md            # Writes and audits docstrings
@@ -112,7 +113,7 @@ You are only asked to confirm the plan in step 1. Everything else runs autonomou
 Delegates to the `tester` agent. Runs `make test`, diagnoses failures, and fixes source code (never test files) until the suite passes clean.
 
 #### `/lint`
-Delegates to the `linter` agent. Runs `make fmt` then `make lint`, fixes everything auto-fixable, manually resolves what remains. Reports final status.
+Runs `make lint` inline and reports the results. If the output is clean, stops there. If there are errors — particularly `ty` type errors that require reading and fixing code — escalates to the `linter` agent to resolve them manually.
 
 #### `/debug`
 Delegates to the `debugger` agent. Accepts an error message, traceback, or just a description of unexpected behavior. Reproduces the issue, finds the root cause, makes the minimal fix, and verifies with tests.
@@ -150,9 +151,11 @@ Implements new features in `src/`. Reads existing code before writing, follows e
 **When to use:** Invoked by `orchestrator`, or directly when you have an implementation task and want tests handled separately.
 
 #### `tester`
-Runs `make test`, diagnoses failures, and fixes source code until all tests pass. Treats test files as ground truth and never modifies them.
+Two modes depending on context:
+- **Mode A (write tests):** Given a new feature or module, reads the source and writes `tests/test_<module>.py` covering happy path, edge cases, and expected exceptions.
+- **Mode B (fix failures):** Runs `make test`, diagnoses failures, and fixes source code until the suite passes. Treats test files as ground truth and never modifies them.
 
-**When to use:** After implementing a feature, when tests are broken, or when you want tests written for new code.
+**When to use:** After implementing a feature (to write coverage), or when tests are broken (to fix them).
 
 #### `linter`
 Runs `make fmt` and `make lint`, auto-fixes everything possible, and manually resolves remaining ruff or ty errors. Never suppresses errors with `# noqa` or `# type: ignore`.
